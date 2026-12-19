@@ -1,0 +1,4 @@
+*.COM binary
+*.TXT -text
+*.txt -text
+*.asm -text

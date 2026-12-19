@@ -1,0 +1,152 @@
+R800TEST 1.2b - que hace un R800 real con las instrucciones dudosas
+==================================================================
+
+QUE HACE
+  Parte 1: ejecuta 26 instrucciones dos veces, con el Z80 y con el R800
+  (modo ROM). De cada una saca la memoria, los registros y cualquier byte
+  cambiado entre 1000h y 87FFh donde no debia cambiar ("EXTRA").
+  Fuera de esa zona no vigila nada (ni la memoria ni los puertos).
+
+  Parte 2 (barrido): para los prefijos DD y FD, ejecuta las 256
+  instrucciones "pp CB 05 op" (op = 00..FF), primero con el Z80 y luego
+  con el R800, y compara. Detras de cada instruccion hay NOP.
+
+  Solo la instruccion de prueba corre con la CPU a probar: el programa
+  cambia a ella justo antes de cada instruccion y vuelve a la CPU original
+  justo despues. Todo lo demas (pantalla, teclado, disco, vigilar la
+  memoria) se hace con la CPU original. Son unos 1100 cambios de CPU
+  (CHGCPU). No se ha podido probar en una maquina real: si el cambio
+  repetido diera problemas, es lo primero a sospechar.
+
+AVISO
+  En un turbo R real no se sabe que hacen varias de estas instrucciones.
+  Podrian pisar memoria fuera de la zona vigilada o colgar la maquina.
+  Usa un disquete o una SD de pruebas, SIN datos que te importen.
+  Si (0007h) es demasiado bajo, avisa de "Falta memoria" y dice el minimo
+  (CFh).
+
+COMO
+  1. Copia R800TEST.COM al disco de pruebas.
+  2. Arranca MSX-DOS (1, 2 o Nextor), sin cartuchos que no hagan falta.
+  3. OBLIGATORIO antes de ejecutar:  MODE 40  (o MODE 80). Con el ancho
+     por defecto (unas 29 columnas) las lineas se parten y el texto sale
+     descuadrado. El programa lee el ancho de pantalla (LINLEN, F3B0h) y
+     si es menor de 40 avisa ("Aviso: ancho<40, usa MODE 40") y sigue.
+     El fichero sale bien en cualquier caso; solo la pantalla se descuadra.
+  4. Ejecuta:  R800TEST
+     Lo PRIMERO que pregunta es "Guardar R800TEST.TXT (S/N)?". Pulsa S.
+     El fichero se va escribiendo por trozos y se cierra tras cada trozo.
+     Si no se puede crear el fichero lo dice ("No se puede crear ...") y
+     sigue sin guardar; en ese caso al final NO dice "Guardado.".
+  5. La pantalla se para cada 20 lineas: pulsa una tecla. Durante el barrido
+     NO pide teclas: solo muestra "Z80 DD: 0123..." y "R800 DD: 0123...",
+     donde cada cifra es la fila (nibble alto de op) que EMPIEZA.
+  6. Al terminar, cambia el nombre antes de probar la otra maquina:
+        REN R800TEST.TXT GT12.TXT      (en el ST: ST12.TXT)
+
+SI SE CUELGA
+  1. Mira la pantalla. La ultima cifra de "R800 DD: 0123..." (o "R800 FD:")
+     es la fila del barrido que se estaba haciendo: apuntala y haz una foto.
+     Si el cuelgue es en la parte 1, la foto de la pantalla basta.
+  2. Reinicia. En el fichero R800TEST.TXT queda en disco todo lo hecho
+     hasta el cuelgue: la parte 1 y, del barrido del R800, todas las filas
+     COMPLETAS (una linea por fila: "R800 DD 3: ????????ZZZZZZZZ", antes
+     de empezar la siguiente fila). La fila en curso, no.
+     Si el ultimo disco no se cerro bien, haz CHKDSK / SCANDISK.
+  3. Cada ejecucion con S crea R800TEST.TXT: copialo o renombralo antes de
+     volver a ejecutar (con un fichero ya existente el resultado depende
+     del DOS y no se ha comprobado).
+  Ojo: para algunas op no se puede distinguir "el R800 no consume el 4o
+  byte" de "el R800 no hace nada". Si el R800 no consumiera el 4o byte,
+  ejecutaria ese byte (la op) como instruccion suelta, y para op como
+  00, 40, 49, 52, 5B, 64, 6D y 7F (equivalentes a NOP) saldria igual que
+  "consume los 4 bytes y no hace nada": '.'. En otras (76 HALT, C3, C9,
+  E9) cambiaria la ejecucion y es una de las causas posibles de cuelgue.
+  El hardware real consumio los 4 bytes en las 15 formas ya probadas.
+
+ABORTAR (Ctrl-C / Ctrl-STOP)
+  Como la CPU de prueba solo esta activa durante cada instruccion (con
+  las interrupciones desactivadas), el BDOS, y con el las teclas, siempre
+  corre con la CPU original. Ademas, en MSX-DOS 2 / Nextor el programa
+  define una rutina de aborto (funcion 63h DEFAB) que, si se aborta con
+  Ctrl-C o Ctrl-STOP, vuelve a poner la CPU original antes de salir.
+  En MSX-DOS 1 no existe DEFAB (el programa lo detecta con la funcion 6Fh
+  y no hace nada): NO abortes en MSX-DOS 1. Si lo haces, el fichero
+  contiene lo escrito hasta ese punto (ver SI SE CUELGA).
+
+DURACION
+  Lo que mas tarda es vigilar la memoria tras cada op del R800: 512 ops,
+  cada una recorre 30 KB con la CPU ORIGINAL (unos 1,2 millones de ciclos
+  de Z80, 0,33 s si es un Z80 a 3,58 MHz). Peor caso, con la CPU original
+  Z80: unos 3 a 4 minutos (con el R800 como original, bastante menos). El
+  barrido del Z80 es de un segundo. Las 26 pruebas de la parte 1 son unos
+  10 s por CPU en el peor caso. Se anade la escritura de cada fila al
+  disco (32 veces, unos segundos en total en disquete). Es una estimacion
+  por recuento de ciclos, no una medida en maquina real.
+
+COMO SE LEE LA PARTE 1
+  DD CB 05 04 M=42 A=77 F=04      los 4 bytes; M = byte en 4085h (IX+5)
+   BC=1122 DE=3344 HL=4266        registros al salir
+   IX=4080 IY=4080 T=EEEE S0000   T = palabra del destino; S = cambio de SP
+   EXTRA 0001: 2185=42            bytes cambiados donde no debian
+
+  Valores de entrada: A=77 F=01 BC=1122 DE=3344 IX=IY=4080, (4085h)=21,
+  HL=5566 salvo en las ED 63 (A55A, 3CC3, 817E, por ese orden).
+  T mira 4100h; en "ED 63 41 42" y "ED 6B 41 42", 4241h; en las otras que
+  leen, 4200h. Valores previos: (4100h)=EEEE (4200h)=1234 (4241h)=9876.
+
+COMO SE LEE EL BARRIDO (PARTE 2)
+  Por cada prefijo hay un mapa de 16 x 16: fila = nibble alto de op,
+  columna = nibble bajo. El resultado del R800 en cada op se marca con:
+     Z  identico al del Z80 (memoria, A, F, BC, DE, HL, IX, IY, SP)
+     z  identico salvo los bits 3 y 5 de F
+     .  no cambia nada respecto a la entrada (memoria, registros, F, SP)
+     !  escribio en memoria fuera de su sitio (EXTRA)
+     ?  cualquier otra cosa
+  Se comprueba en ese orden: ! , Z, z, . , ?
+
+  ENTRADA M = (4085h) = (IX+5), distinta segun el grupo de op, para que el
+  Z80 SIEMPRE cambie algo (si no, un R800 que no hiciera nada saldria "Z"):
+     op 00-3F  rotaciones y desplazamientos   M = 21h
+     op 40-7F  BIT                            M = 21h  (F siempre cambia)
+     op 80-BF  RES                            M = FFh
+     op C0-FF  SET                            M = 00h
+  El resto de entradas del barrido: A=77 F=01 BC=1122 DE=3344 HL=5566
+  IX=IY=4080. El programa lo comprueba con el propio Z80: tras el barrido
+  del Z80 imprime "Z80: las 512 op cambian el registro", o, por cada op en
+  que el Z80 deja el registro igual que la entrada, "AMBIGUA op DD CB 05 xx"
+  y "Z80: hay op AMBIGUAS". Tambien imprime la linea "M entrada ...".
+
+  Registro comparado (15 bytes): M, F, A, BC, DE, HL, IX, IY y el cambio de
+  SP. Para caber en memoria, la zona vigilada se redujo de 1000h-8FFFh
+  (1.2) a 1000h-87FFh. No se compara T ni nada fuera de esa zona.
+
+  Debajo del mapa, una linea con cuantas hay de cada clase
+  (DD Z=200 z=000 .=000 !=000 ?=056) y, por cada op marcada z, ? o !,
+  dos lineas de menos de 40 columnas:
+     ? DD CB 05 30 M=21 A=77 F=00 BC=1122
+      DE=3344 HL=5566 IX=4080 IY=4080 S0000
+  y, si es !, otra con EXTRA:  " EXTRA 0001: 2185=77" (direccion=valor;
+  hasta 4, de dos en dos). Si hubiera mas de 48 ops con ! la lista se
+  llena y avisa. En esas lineas M, A, F... son los valores de SALIDA.
+
+  Durante el barrido del R800, cada fila de 16 op se escribe al fichero
+  en cuanto termina ("R800 DD 3: ..."), antes del mapa final.
+
+  Lo que ya se sabe del R800 real: varias DD/FD CB 05 op con registro
+  destino (p. ej. 00 04 05 0C 0D 14 15 3C 84 85 C4 C5 34 35) no hacen
+  nada y consumen los 4 bytes. El mapa dira cuales mas, es decir '.'.
+
+FICHEROS DE COMPARACION
+  openmsx_a1gt_12.txt   FS-A1GT en openMSX con la 1.2b. Ojo: el R800 de
+                        openMSX NO es igual al Z80: SLL (30-37) da '?' y los
+                        BIT con el bit a 0 (48-4F, 50-5F, 60-67, 70-7F)
+                        tambien '?' (F=51); es lo que se ve en su mapa.
+
+OPCIONES DE ENSAMBLADO (no usar para entregar)
+  pasmo r800test.asm R800TEST.COM             version normal
+  pasmo --equ FALSO=1 r800test.asm F.COM      verifica el clasificador en
+      openMSX: en el R800 los op impares se cambian por NOP ('.'), el op 12h
+      escribe fuera de sitio ('!'), el 24h cambia DE ('?') y el C6h ejecuta
+      el SET real y luego pone F.3 ('z')
+  pasmo --equ SIM=1 r800test.asm S.COM        banco de simulacion (solo parte 1)
